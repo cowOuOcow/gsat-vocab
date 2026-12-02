@@ -58,6 +58,13 @@
         transform: translateY(0) scale(1);
       }
     }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
     ::-webkit-scrollbar {
       width: 4px;
       height: 4px;
@@ -85,7 +92,7 @@
         </div>
 
         <div class="flex items-center gap-1.5 shrink-0">
-          <!-- 非阻塞式同步狀態膠囊（點擊可手動背景同步） -->
+          <!-- 非阻塞式同步狀態膠囊 -->
           <button type="button" onclick="window.triggerManualSync()" id="sync-pill" class="btn-tap min-h-[36px] px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5" title="點擊立即在背景與 Google 試算表同步">
             <span id="sync-pill-text">☁️ 準備同步</span>
           </button>
@@ -98,20 +105,24 @@
         </div>
       </div>
 
-      <!-- 數據統計列 -->
-      <div class="grid grid-cols-3 gap-2 bg-slate-50 dark:bg-slate-800/70 p-2 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 text-center">
-        <div class="bg-white dark:bg-slate-900 rounded-xl py-1.5 px-2 shadow-2xs">
-          <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">到期複習</div>
-          <div id="stat-due" class="text-base font-extrabold text-amber-600 dark:text-amber-400">0</div>
-        </div>
-        <div class="bg-white dark:bg-slate-900 rounded-xl py-1.5 px-2 shadow-2xs">
-          <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">未背新字</div>
-          <div id="stat-new" class="text-base font-extrabold text-indigo-600 dark:text-indigo-400">0</div>
-        </div>
-        <div class="bg-white dark:bg-slate-900 rounded-xl py-1.5 px-2 shadow-2xs">
-          <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">已熟記 (≥7天)</div>
-          <div id="stat-mastered" class="text-base font-extrabold text-emerald-600 dark:text-emerald-400">0 / 0</div>
-        </div>
+      <!-- 數據統計列（點擊可快速跳轉對應篩選） -->
+      <div class="grid grid-cols-4 gap-1.5 bg-slate-50 dark:bg-slate-800/70 p-1.5 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 text-center">
+        <button type="button" onclick="window.switchReviewMode('schedule')" class="btn-tap bg-white dark:bg-slate-900 rounded-xl py-1.5 px-1 shadow-2xs">
+          <div class="text-[10px] font-medium text-slate-500 dark:text-slate-400">到期複習</div>
+          <div id="stat-due" class="text-sm font-extrabold text-amber-600 dark:text-amber-400">0</div>
+        </button>
+        <button type="button" onclick="window.jumpToOverviewFilter('new')" class="btn-tap bg-white dark:bg-slate-900 rounded-xl py-1.5 px-1 shadow-2xs">
+          <div class="text-[10px] font-medium text-slate-500 dark:text-slate-400">未背新字</div>
+          <div id="stat-new" class="text-sm font-extrabold text-indigo-600 dark:text-indigo-400">0</div>
+        </button>
+        <button type="button" onclick="window.jumpToOverviewFilter('weak')" class="btn-tap bg-white dark:bg-slate-900 rounded-xl py-1.5 px-1 shadow-2xs">
+          <div class="text-[10px] font-medium text-slate-500 dark:text-slate-400">❌ 不會/易錯</div>
+          <div id="stat-weak" class="text-sm font-extrabold text-rose-600 dark:text-rose-400">0</div>
+        </button>
+        <button type="button" onclick="window.jumpToOverviewFilter('starred')" class="btn-tap bg-white dark:bg-slate-900 rounded-xl py-1.5 px-1 shadow-2xs">
+          <div class="text-[10px] font-medium text-slate-500 dark:text-slate-400">❤️ 愛心收藏</div>
+          <div id="stat-starred" class="text-sm font-extrabold text-pink-600 dark:text-pink-400">0</div>
+        </button>
       </div>
     </div>
   </header>
@@ -120,22 +131,43 @@
   <div id="toast-container" class="fixed top-28 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-sm pointer-events-none flex flex-col gap-2"></div>
 
   <!-- 主內容區塊 -->
-  <main class="flex-1 max-w-lg w-full mx-auto px-4 pt-3.5 pb-28 flex flex-col">
+  <main class="flex-1 max-w-lg w-full mx-auto px-4 pt-3 pb-28 flex flex-col">
 
     <!-- ============================================================ -->
-    <!-- 分頁 1：今日複習 (0ms Optimistic UI + Anti-Loop SRS)           -->
+    <!-- 分頁 1：今日複習 + 愛心回顧 + 不會／易錯字特訓                 -->
     <!-- ============================================================ -->
     <section id="tab-review" class="flex-1 flex flex-col">
+      <!-- 複習模式切換膠囊 -->
+      <div class="grid grid-cols-3 gap-1.5 bg-slate-200/70 dark:bg-slate-800/90 p-1 rounded-2xl mb-2.5">
+        <button type="button" id="rmode-schedule" onclick="window.switchReviewMode('schedule')" class="btn-tap min-h-[38px] rounded-xl bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-300 font-extrabold text-xs shadow-2xs">
+          📅 今日排程
+        </button>
+        <button type="button" id="rmode-starred" onclick="window.switchReviewMode('starred')" class="btn-tap min-h-[38px] rounded-xl text-slate-600 dark:text-slate-400 font-bold text-xs">
+          ❤️ 愛心收藏
+        </button>
+        <button type="button" id="rmode-weak" onclick="window.switchReviewMode('weak')" class="btn-tap min-h-[38px] rounded-xl text-slate-600 dark:text-slate-400 font-bold text-xs">
+          ❌ 不會/易錯
+        </button>
+      </div>
+
+      <!-- 自訂篩選回顧提示橫幅（從單字總覽點過來時顯示） -->
+      <div id="custom-deck-banner" class="hidden mb-2.5 bg-brand-50 dark:bg-brand-950/70 border border-brand-200 dark:border-brand-800 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2">
+        <span id="custom-deck-banner-text" class="text-xs font-bold text-brand-700 dark:text-brand-300 truncate">目前為自訂篩選回顧模式</span>
+        <button type="button" onclick="window.switchReviewMode('schedule')" class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+          返回今日排程
+        </button>
+      </div>
+
       <!-- 每日新字上限設定 & 本輪進度條 -->
       <div class="mb-3 bg-white dark:bg-slate-900 rounded-2xl p-3 border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-2">
         <div class="flex items-center justify-between gap-2 text-xs">
-          <div class="flex items-center gap-1.5">
-            <span class="font-bold text-slate-700 dark:text-slate-200" id="session-progress-label">本輪進度：0 / 0</span>
-            <span id="session-today-count" class="text-[11px] text-slate-400">(今日已背 0 字)</span>
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="font-bold text-slate-700 dark:text-slate-200 truncate" id="session-progress-label">本輪進度：0 / 0</span>
+            <span id="session-today-count" class="text-[11px] text-slate-400 shrink-0">(今日已背 0 字)</span>
           </div>
 
-          <div class="flex items-center gap-1.5">
-            <label for="daily-new-limit" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">每日新字：</label>
+          <div id="daily-limit-wrapper" class="flex items-center gap-1 shrink-0">
+            <label for="daily-new-limit" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">新字：</label>
             <select id="daily-new-limit" onchange="window.onChangeDailyLimit(this.value)" class="min-h-[30px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 text-xs font-bold text-brand-700 dark:text-brand-300 focus:outline-none">
               <option value="15">15 字/天</option>
               <option value="25" selected>25 字/天</option>
@@ -152,23 +184,33 @@
 
       <!-- 單字卡學習區 -->
       <div id="flashcard-wrapper" class="flex-1 flex flex-col justify-between">
-        <div id="flashcard" onclick="window.revealCard()" class="bg-white dark:bg-slate-900 rounded-2xl shadow-md border border-slate-200/90 dark:border-slate-800 p-5 sm:p-6 flex flex-col justify-between min-h-[355px] cursor-pointer select-none card-enter">
+        <div id="flashcard" onclick="window.revealCard()" class="bg-white dark:bg-slate-900 rounded-2xl shadow-md border border-slate-200/90 dark:border-slate-800 p-5 sm:p-6 flex flex-col justify-between min-h-[350px] cursor-pointer select-none card-enter">
           
-          <!-- 卡片頂部：狀態標籤 + 本輪重測標記 + 太簡單移除 -->
+          <!-- 卡片頂部：狀態標籤 + ❤️ 愛心收藏鈕 + 太簡單移除 -->
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 flex-wrap">
               <span id="card-badge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300">
                 新單字
               </span>
-              <span id="card-retest-badge" class="hidden text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">
-                🔁 本輪重測（最後1次）
+              <span id="card-weak-badge" class="hidden text-xs font-bold px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-300">
+                ❌ 易錯
+              </span>
+              <span id="card-retest-badge" class="hidden text-xs font-bold px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">
+                🔁 本輪重測
               </span>
             </div>
 
-            <button type="button" onclick="event.stopPropagation(); window.deleteCurrentCard();" class="btn-tap min-h-[36px] px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center gap-1 transition-colors" title="太簡單了，從單字庫永久移除">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-              <span>太簡單／移除</span>
-            </button>
+            <div class="flex items-center gap-1 shrink-0">
+              <!-- 愛心收藏按鈕（正反面皆可直接點擊，0ms 同步） -->
+              <button type="button" id="btn-card-heart" onclick="event.stopPropagation(); window.toggleCurrentCardStar();" class="btn-tap min-w-[40px] min-h-[40px] rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-pink-50 dark:hover:bg-pink-950/60 border border-slate-200/70 dark:border-slate-700 flex items-center justify-center transition-colors" title="加入／取消愛心收藏">
+                <span id="card-heart-icon" class="text-lg leading-none">🤍</span>
+              </button>
+
+              <button type="button" onclick="event.stopPropagation(); window.deleteCurrentCard();" class="btn-tap min-h-[40px] px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center gap-1 transition-colors" title="太簡單了，從單字庫永久移除">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                <span>太簡單</span>
+              </button>
+            </div>
           </div>
 
           <!-- 卡片正面：單字、詞性、發音 -->
@@ -249,18 +291,21 @@
         </div>
       </div>
 
-      <!-- 今日任務完成畫面 -->
+      <!-- 今日任務／特訓完成畫面 -->
       <div id="review-empty-state" class="hidden flex-1 flex flex-col items-center justify-center text-center bg-white dark:bg-slate-900 rounded-2xl p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm my-auto">
-        <div class="w-16 h-16 rounded-2xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4 text-3xl">
+        <div id="empty-state-icon" class="w-16 h-16 rounded-2xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4 text-3xl">
           🏆
         </div>
-        <h3 class="text-xl font-extrabold text-slate-900 dark:text-white mb-2">今日任務完成！</h3>
+        <h3 id="empty-state-title" class="text-xl font-extrabold text-slate-900 dark:text-white mb-2">今日任務完成！</h3>
         <p id="empty-state-desc" class="text-sm text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
           本輪單字已全部排入遺忘曲線最佳複習時程，進度已於本機保存並排入背景雲端同步。
         </p>
         <div class="flex flex-col w-full gap-3">
           <button id="btn-learn-more-batch" type="button" onclick="window.startExtraNewBatch()" class="btn-tap min-h-[50px] w-full py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-md shadow-brand-500/20">
             + 再學 10 個新字
+          </button>
+          <button id="btn-repeat-special-mode" type="button" onclick="window.repeatCurrentSpecialMode()" class="hidden btn-tap min-h-[50px] w-full py-3 rounded-2xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-sm shadow-md shadow-pink-500/20">
+            🔁 再回顧一輪
           </button>
           <button type="button" onclick="window.switchTab('quiz')" class="btn-tap min-h-[48px] w-full py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm">
             去隨堂小測驗
@@ -270,32 +315,54 @@
     </section>
 
     <!-- ============================================================ -->
-    <!-- 分頁 2：隨堂小測驗 (Penalty-Only Link to SRS)                  -->
+    <!-- 分頁 2：隨堂小測驗（支援愛心收藏與不會／易錯字題庫）           -->
     <!-- ============================================================ -->
     <section id="tab-quiz" class="hidden flex-1 flex flex-col">
-      <div id="quiz-setup" class="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-5">
+      <div id="quiz-setup" class="bg-white dark:bg-slate-900 rounded-2xl p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-4">
         <div>
           <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">隨堂小測驗</h2>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-            採用「罰錯不獎對」保護機制：答對不打亂原有長天數排程；答錯則立即重置為到期複習並排入背景同步。
+            採用「罰錯不獎對」保護機制：答錯自動計入「❌ 不會／易錯字」並排入到期複習，結算時也能一鍵按愛心收藏。
           </p>
         </div>
 
+        <!-- 1. 出題範圍 -->
         <div class="space-y-2">
-          <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">1. 測驗題數</label>
+          <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">1. 出題範圍</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="window.selectQuizOpt('pool', 'all')" id="opt-pool-all" class="quiz-opt-pool min-h-[44px] px-2.5 rounded-xl border-2 border-brand-600 bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300 font-bold text-xs">
+              📚 全部單字
+            </button>
+            <button type="button" onclick="window.selectQuizOpt('pool', 'starred')" id="opt-pool-starred" class="quiz-opt-pool min-h-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-xs">
+              ❤️ 只考愛心收藏
+            </button>
+            <button type="button" onclick="window.selectQuizOpt('pool', 'weak')" id="opt-pool-weak" class="quiz-opt-pool min-h-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-xs">
+              ❌ 只考不會/易錯
+            </button>
+            <button type="button" onclick="window.selectQuizOpt('pool', 'studied')" id="opt-pool-studied" class="quiz-opt-pool min-h-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-xs">
+              📖 已背過單字
+            </button>
+          </div>
+          <div id="quiz-pool-hint" class="text-[11px] text-slate-400"></div>
+        </div>
+
+        <!-- 2. 測驗題數 -->
+        <div class="space-y-2">
+          <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">2. 測驗題數</label>
           <div class="grid grid-cols-3 gap-2">
-            <button type="button" onclick="window.selectQuizOpt('count', 5)" id="opt-count-5" class="quiz-opt-count min-h-[46px] rounded-xl border-2 border-brand-600 bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300 font-bold text-xs">5 題</button>
-            <button type="button" onclick="window.selectQuizOpt('count', 10)" id="opt-count-10" class="quiz-opt-count min-h-[46px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-xs">10 題</button>
-            <button type="button" onclick="window.selectQuizOpt('count', 20)" id="opt-count-20" class="quiz-opt-count min-h-[46px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-xs">20 題</button>
+            <button type="button" onclick="window.selectQuizOpt('count', 10)" id="opt-count-10" class="quiz-opt-count min-h-[44px] rounded-xl border-2 border-brand-600 bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300 font-bold text-xs">10 題</button>
+            <button type="button" onclick="window.selectQuizOpt('count', 20)" id="opt-count-20" class="quiz-opt-count min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-xs">20 題</button>
+            <button type="button" onclick="window.selectQuizOpt('count', 'all')" id="opt-count-all" class="quiz-opt-count min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-xs">範圍全部</button>
           </div>
         </div>
 
+        <!-- 3. 出題模式 -->
         <div class="space-y-2">
-          <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">2. 出題模式</label>
+          <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">3. 出題模式</label>
           <div class="grid grid-cols-3 gap-2">
-            <button type="button" onclick="window.selectQuizOpt('mode', 'en2zh')" id="opt-mode-en2zh" class="quiz-opt-mode min-h-[46px] px-2 rounded-xl border-2 border-brand-600 bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300 font-bold text-xs">英選中</button>
-            <button type="button" onclick="window.selectQuizOpt('mode', 'zh2en')" id="opt-mode-zh2en" class="quiz-opt-mode min-h-[46px] px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-xs">中選英</button>
-            <button type="button" onclick="window.selectQuizOpt('mode', 'mixed')" id="opt-mode-mixed" class="quiz-opt-mode min-h-[46px] px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-xs">綜合隨機</button>
+            <button type="button" onclick="window.selectQuizOpt('mode', 'en2zh')" id="opt-mode-en2zh" class="quiz-opt-mode min-h-[44px] px-2 rounded-xl border-2 border-brand-600 bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300 font-bold text-xs">英選中</button>
+            <button type="button" onclick="window.selectQuizOpt('mode', 'zh2en')" id="opt-mode-zh2en" class="quiz-opt-mode min-h-[44px] px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-xs">中選英</button>
+            <button type="button" onclick="window.selectQuizOpt('mode', 'mixed')" id="opt-mode-mixed" class="quiz-opt-mode min-h-[44px] px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-xs">綜合隨機</button>
           </div>
         </div>
 
@@ -308,11 +375,11 @@
       <div id="quiz-active" class="hidden flex-1 flex flex-col justify-between">
         <div>
           <div class="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400 mb-2">
-            <span id="quiz-progress-text">第 1 / 5 題</span>
+            <span id="quiz-progress-text">第 1 / 10 題</span>
             <span id="quiz-score-text" class="text-brand-600 dark:text-brand-400">答對：0</span>
           </div>
           <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden mb-4">
-            <div id="quiz-progress-bar" class="h-full bg-brand-600 transition-all duration-200" style="width: 20%"></div>
+            <div id="quiz-progress-bar" class="h-full bg-brand-600 transition-all duration-200" style="width: 10%"></div>
           </div>
 
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-200/80 dark:border-slate-800 text-center mb-4">
@@ -326,7 +393,12 @@
           <div id="quiz-options" class="space-y-2.5"></div>
 
           <div id="quiz-feedback-box" class="hidden mt-3 p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-xs space-y-1">
-            <div class="font-bold text-slate-700 dark:text-slate-200" id="quiz-fb-word"></div>
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-bold text-slate-700 dark:text-slate-200" id="quiz-fb-word"></div>
+              <button type="button" id="quiz-fb-heart" onclick="window.toggleQuizCurrentWordStar()" class="btn-tap min-w-[34px] min-h-[34px] rounded-xl bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 flex items-center justify-center text-sm" title="加入愛心收藏">
+                🤍
+              </button>
+            </div>
             <div class="text-slate-600 dark:text-slate-300" id="quiz-fb-ex"></div>
             <div class="text-slate-500 dark:text-slate-400" id="quiz-fb-ex-zh"></div>
           </div>
@@ -337,19 +409,19 @@
         </button>
       </div>
 
-      <!-- 測驗結果結算 -->
+      <!-- 測驗結果結算（錯題可一鍵按愛心收藏） -->
       <div id="quiz-result" class="hidden bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-200/80 dark:border-slate-800 text-center space-y-5">
         <div>
           <div id="quiz-final-percent" class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 font-extrabold text-2xl mb-2">
             80%
           </div>
           <h3 class="text-xl font-extrabold text-slate-900 dark:text-white">測驗結算</h3>
-          <p id="quiz-final-summary" class="text-sm text-slate-500 dark:text-slate-400 mt-1">答對 4 題，共 5 題</p>
+          <p id="quiz-final-summary" class="text-sm text-slate-500 dark:text-slate-400 mt-1">答對 8 題，共 10 題</p>
         </div>
 
         <div id="quiz-wrong-section" class="text-left bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-800/50 rounded-2xl p-4">
           <div class="text-xs font-bold text-rose-700 dark:text-rose-300 mb-2">
-            ⚠️ 錯題回顧（已排入今日到期優先複習）：
+            ⚠️ 錯題回顧（已計入「❌ 不會/易錯字」並排入到期複習）：
           </div>
           <ul id="quiz-wrong-list" class="space-y-2 text-sm"></ul>
         </div>
@@ -366,18 +438,48 @@
     </section>
 
     <!-- ============================================================ -->
-    <!-- 分頁 3：單字庫與雲端同步                                       -->
+    <!-- 分頁 3：單字庫總覽（愛心收藏＋不會/易錯篩選＋一鍵回顧）         -->
     <!-- ============================================================ -->
     <section id="tab-manage" class="hidden space-y-4">
 
-      <!-- 卡片 A：Google 試算表背景雲端同步設定 -->
+      <!-- 卡片 A：單字庫總覽（置頂方便隨時查不會的字與愛心收藏） -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold text-slate-900 dark:text-white">📚 單字總覽與弱點篩選</h2>
+          <span id="list-count-badge" class="text-xs font-bold text-slate-500 dark:text-slate-400">顯示 186 / 186 字</span>
+        </div>
+
+        <!-- 水平滑動篩選膠囊 -->
+        <div id="overview-filter-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+
+        <!-- 針對目前篩選清單的一鍵回顧／測驗快捷按鈕 -->
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="btn-review-filtered" onclick="window.reviewFilteredWords()" class="btn-tap min-h-[42px] px-2.5 py-2 rounded-xl bg-brand-50 dark:bg-brand-950/80 border border-brand-200 dark:border-brand-800 text-brand-700 dark:text-brand-300 font-bold text-xs flex items-center justify-center gap-1">
+            <span>🃏 單字卡回顧此清單</span>
+          </button>
+          <button type="button" id="btn-quiz-filtered" onclick="window.quizFilteredWords()" class="btn-tap min-h-[42px] px-2.5 py-2 rounded-xl bg-pink-50 dark:bg-pink-950/70 border border-pink-200 dark:border-pink-800 text-pink-700 dark:text-pink-300 font-bold text-xs flex items-center justify-center gap-1">
+            <span>📝 小測驗考此清單</span>
+          </button>
+        </div>
+
+        <!-- 搜尋框 -->
+        <div class="relative">
+          <input type="text" id="search-word-input" oninput="window.renderWordList()" placeholder="搜尋英文單字、中文解釋或筆記..." class="w-full min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-3.5 pr-8 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          <button type="button" onclick="document.getElementById('search-word-input').value=''; window.renderWordList();" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs px-1">✕</button>
+        </div>
+
+        <!-- 單字列表 -->
+        <div id="word-list-container" class="divide-y divide-slate-100 dark:divide-slate-800 max-h-[440px] overflow-y-auto pr-1"></div>
+      </div>
+
+      <!-- 卡片 B：Google 試算表背景雲端同步設定 -->
       <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-3">
         <div class="flex items-center justify-between">
           <h2 class="text-base font-extrabold text-slate-900 dark:text-white">☁️ Google 試算表雲端同步</h2>
           <span id="cloud-conn-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">已綁定試算表</span>
         </div>
         <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-          已永久內建你的 Google Apps Script 同步網址。每次滑卡進度都會在背景自動寫入試算表；日後拍新單字給我寫入試算表後，手機開啟也會自動抓下來。
+          已永久內建你的 Google Apps Script 同步網址。滑卡進度、不會／易錯紀錄與愛心收藏都會在背景自動寫入試算表。
         </p>
 
         <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/.../exec" class="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500" />
@@ -396,7 +498,7 @@
         </div>
       </div>
 
-      <!-- 卡片 B：匯入新單字 & 部署下載 -->
+      <!-- 卡片 C：匯入新單字 & 部署下載 -->
       <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-3">
         <div class="flex items-center justify-between">
           <h2 class="text-base font-extrabold text-slate-900 dark:text-white">📥 備份與 GitHub 部署檔</h2>
@@ -419,26 +521,6 @@
         </div>
       </div>
 
-      <!-- 卡片 C：單字庫搜尋、篩選與列表 -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-base font-extrabold text-slate-900 dark:text-white">📚 單字庫總覽</h2>
-          <span id="list-count-badge" class="text-xs font-bold text-slate-500 dark:text-slate-400">共 186 字</span>
-        </div>
-
-        <div class="flex gap-2">
-          <input type="text" id="search-word-input" oninput="window.renderWordList()" placeholder="搜尋英文或中文解釋..." class="flex-1 min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
-          <select id="filter-status-select" onchange="window.renderWordList()" class="min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-            <option value="all">全部狀態</option>
-            <option value="due">今日到期</option>
-            <option value="new">新字</option>
-            <option value="learning">學習中</option>
-            <option value="mastered">已熟記</option>
-          </select>
-        </div>
-
-        <div id="word-list-container" class="divide-y divide-slate-100 dark:divide-slate-800 max-h-[420px] overflow-y-auto pr-1"></div>
-      </div>
     </section>
 
   </main>
@@ -457,8 +539,8 @@
       </button>
 
       <button type="button" onclick="window.switchTab('manage')" id="nav-manage" class="min-h-[48px] flex flex-col items-center justify-center gap-1 text-slate-400 dark:text-slate-500 font-medium">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path></svg>
-        <span class="text-[11px]">單字庫與雲端同步</span>
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+        <span class="text-[11px]">單字總覽/收藏</span>
       </button>
     </div>
   </nav>
@@ -471,7 +553,7 @@
         <button type="button" onclick="window.closeModal('modal-import')" class="min-w-[36px] min-h-[36px] rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center justify-center">✕</button>
       </div>
       <p class="text-xs text-slate-500 dark:text-slate-400">
-        貼上單字 JSON 陣列（或完整備份檔）。預設會保留已存在單字的遺忘曲線天數，並自動排入背景同步。
+        貼上單字 JSON 陣列（或完整備份檔）。預設會保留已存在單字的遺忘曲線天數與愛心收藏狀態。
       </p>
       <textarea id="import-json-input" rows="5" placeholder='[{"word": "scrutinize", "pos": "v.", "meaning": "仔細檢查", "example": "All data will be scrutinized."}]' class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-3 text-xs font-mono"></textarea>
       <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
@@ -768,6 +850,13 @@
       todayNewStudiedWords: []
     };
 
+    // 單字卡複習模式：'schedule' | 'starred' | 'weak' | 'custom'
+    let reviewMode = 'schedule';
+    let customReviewWords = [];
+
+    // 單字總覽目前篩選：'all' | 'starred' | 'weak' | 'new' | 'learning' | 'mastered'
+    let overviewFilter = 'all';
+
     // 本輪學習佇列狀態（單輪最多重測 1 次，絕不無限循環）
     let sessionQueue = [];
     let sessionTotalCount = 0;
@@ -780,7 +869,8 @@
     let lastSyncSuccessTime = null;
 
     // 測驗狀態
-    let quizConfig = { count: 5, mode: 'en2zh' };
+    let quizConfig = { pool: 'all', count: 10, mode: 'en2zh' };
+    let customQuizWords = null;
     let quizQuestions = [];
     let currentQuizIdx = 0;
     let quizScore = 0;
@@ -788,8 +878,21 @@
     let quizAnswered = false;
 
     // =========================================================================
-    // 3. 資料正規化與 0ms 本機持久化引擎
+    // 3. 分類判斷與資料正規化 (含 starred 愛心收藏 與 weak 不會/易錯判斷)
     // =========================================================================
+    function isCardNew(card) {
+      return !card.studiedBefore && card.reps === 0 && card.interval === 0;
+    }
+
+    function isCardDue(card, now = Date.now()) {
+      return !isCardNew(card) && card.nextReview <= now;
+    }
+
+    // 不會／易錯字定義：曾經按過「不記得」或小測驗答錯 (lapses > 0)，或複習後間隔仍 <= 1 天
+    function isCardWeak(card) {
+      return (card.lapses || 0) > 0 || (Boolean(card.studiedBefore) && (card.interval || 0) <= 1);
+    }
+
     function normalizeSRSCard(item) {
       const isBrandNew = (typeof item.reps !== 'number' || item.reps === 0) &&
                          (typeof item.interval !== 'number' || item.interval === 0) &&
@@ -809,6 +912,7 @@
         nextReview: typeof item.nextReview === 'number' ? item.nextReview : 0,
         lapses: typeof item.lapses === 'number' ? item.lapses : 0,
         studiedBefore: !isBrandNew,
+        starred: item.starred === true || String(item.starred).toUpperCase() === 'TRUE',
         updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : 0
       };
     }
@@ -825,12 +929,12 @@
       }
     }
 
-    // 立即寫入 localStorage（0ms 同步執行，保證不遺失）
+    // 立即寫入 localStorage（0ms 同步執行）
     function saveLocalInstant() {
       ensureTodayStats();
       try {
         localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({
-          version: 3,
+          version: 4,
           gasUrl,
           settings,
           deck,
@@ -981,7 +1085,7 @@
           if (showFeedbackToast) showToast('☁️ 進度已成功同步至 Google 試算表！', 'success');
         }
       } catch (err) {
-        console.warn('Background POST sync postponed (will retry later):', err);
+        console.warn('Background POST sync postponed:', err);
         if (showFeedbackToast) showToast('連線試算表失敗，進度已安全保留在手機本機', 'error');
       } finally {
         isSyncInFlight = false;
@@ -992,7 +1096,6 @@
       }
     }
 
-    // 背景從 Google 試算表拉取新單字；若偵測到雲端 SRS_DB 為空，自動將內建 186 字初始化上傳
     async function pullFromCloudBackground(showFeedbackToast = false, autoInitIfEmpty = false) {
       if (!gasUrl || isSyncInFlight) return;
       isSyncInFlight = true;
@@ -1026,8 +1129,13 @@
                 newAdded += 1;
               } else {
                 const localCard = deck[localIdx];
+                // 若遠端尚未包含 starred 欄位，保留本機的愛心收藏狀態
+                const hasRemoteStarred = typeof remoteRaw.starred !== 'undefined';
                 if (remoteCard.updatedAt > (localCard.updatedAt || 0)) {
-                  deck[localIdx] = remoteCard;
+                  deck[localIdx] = {
+                    ...remoteCard,
+                    starred: hasRemoteStarred ? remoteCard.starred : localCard.starred
+                  };
                   progressUpdated += 1;
                 }
               }
@@ -1038,6 +1146,7 @@
 
             if (newAdded > 0 || progressUpdated > 0) {
               renderWordList();
+              updateQuizPoolHint();
               if (newAdded > 0) {
                 showToast(`☁️ 已從試算表自動匯入 ${newAdded} 個新單字！`, 'success');
               } else if (showFeedbackToast) {
@@ -1108,7 +1217,7 @@
     });
 
     // =========================================================================
-    // 5. 防循環遺忘曲線演算法 (Anti-Loop SRS)
+    // 5. 防循環遺忘曲線演算法 (Anti-Loop SRS) & 愛心收藏切換
     // =========================================================================
     function previewNextIntervalDays(card, rating) {
       if (rating === 0) return 1;
@@ -1141,12 +1250,22 @@
       enqueueSyncOp('upsert', card);
     }
 
-    function isCardNew(card) {
-      return !card.studiedBefore && card.reps === 0 && card.interval === 0;
-    }
+    function toggleWordStarByName(wordName, silent = false) {
+      const card = deck.find(c => c.word.toLowerCase() === wordName.toLowerCase());
+      if (!card) return false;
+      card.starred = !card.starred;
+      enqueueSyncOp('upsert', card);
 
-    function isCardDue(card, now = Date.now()) {
-      return !isCardNew(card) && card.nextReview <= now;
+      // 若目前正好在單字卡正面/背面顯示同一個字，同步更新卡片愛心圖示
+      const active = getActiveQueueEntry();
+      if (active && active.card.word.toLowerCase() === card.word.toLowerCase()) {
+        updateCardHeartButtonUI(card.starred);
+      }
+
+      if (!silent) {
+        showToast(card.starred ? `❤️ 已將「${card.word}」加入愛心收藏` : `已取消「${card.word}」的愛心收藏`, 'info');
+      }
+      return card.starred;
     }
 
     function getMasteryBadge(card) {
@@ -1156,48 +1275,108 @@
       if (card.interval >= 7) {
         return { code: 'mastered', text: `已熟記 (${card.interval}天)`, cls: 'bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300' };
       }
-      return { code: 'learning', text: card.interval === 0 ? '今日到期複習' : `學習中 (${card.interval}天)`, cls: 'bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300' };
+      return { code: 'learning', text: card.interval === 0 ? '今日到期複習' : `複習中 (${card.interval}天)`, cls: 'bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300' };
     }
 
     // =========================================================================
-    // 6. 單字卡學習佇列與 0ms 互動渲染
+    // 6. 單字卡學習佇列、模式切換與 0ms 互動渲染
     // =========================================================================
     function updateDashboardStats() {
       const now = Date.now();
       const dueCount = deck.filter(c => isCardDue(c, now)).length;
       const newCount = deck.filter(c => isCardNew(c)).length;
-      const masteredCount = deck.filter(c => c.interval >= 7).length;
+      const weakCount = deck.filter(c => isCardWeak(c)).length;
+      const starredCount = deck.filter(c => c.starred).length;
 
       document.getElementById('stat-due').textContent = dueCount;
       document.getElementById('stat-new').textContent = newCount;
-      document.getElementById('stat-mastered').textContent = `${masteredCount} / ${deck.length}`;
+      document.getElementById('stat-weak').textContent = weakCount;
+      document.getElementById('stat-starred').textContent = starredCount;
+    }
+
+    function updateReviewModePillsUI() {
+      const modes = ['schedule', 'starred', 'weak'];
+      modes.forEach(m => {
+        const btn = document.getElementById(`rmode-${m}`);
+        if (!btn) return;
+        if (reviewMode === m) {
+          btn.className = 'btn-tap min-h-[38px] rounded-xl bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-300 font-extrabold text-xs shadow-2xs';
+        } else {
+          btn.className = 'btn-tap min-h-[38px] rounded-xl text-slate-600 dark:text-slate-400 font-bold text-xs';
+        }
+      });
+
+      const limitWrapper = document.getElementById('daily-limit-wrapper');
+      if (reviewMode === 'schedule') {
+        limitWrapper.classList.remove('hidden');
+      } else {
+        limitWrapper.classList.add('hidden');
+      }
+
+      const customBanner = document.getElementById('custom-deck-banner');
+      if (reviewMode === 'custom') {
+        customBanner.classList.remove('hidden');
+      } else {
+        customBanner.classList.add('hidden');
+      }
+    }
+
+    function switchReviewMode(mode, customList = null, customLabel = '') {
+      reviewMode = mode;
+      if (mode === 'custom' && Array.isArray(customList)) {
+        customReviewWords = [...customList];
+        document.getElementById('custom-deck-banner-text').textContent = customLabel || `自訂篩選回顧（共 ${customList.length} 字）`;
+      }
+      updateReviewModePillsUI();
+      buildSessionQueue(0);
+      renderCurrentCard();
+    }
+
+    function repeatCurrentSpecialMode() {
+      buildSessionQueue(0);
+      renderCurrentCard();
     }
 
     function buildSessionQueue(extraBatchSize = 0) {
       ensureTodayStats();
       const now = Date.now();
 
-      const dueCards = deck
-        .filter(c => isCardDue(c, now))
-        .sort((a, b) => a.nextReview - b.nextReview);
-
-      const allNewCards = deck.filter(c => isCardNew(c));
-      let newCardsToTake = [];
-
-      if (settings.dailyNewLimit === 'all') {
-        newCardsToTake = allNewCards;
-      } else if (extraBatchSize > 0) {
-        newCardsToTake = allNewCards.slice(0, extraBatchSize);
+      if (reviewMode === 'starred') {
+        const starredCards = deck.filter(c => c.starred);
+        sessionQueue = starredCards.map(c => ({ word: c.word, retested: false, isNew: isCardNew(c) }));
+      } else if (reviewMode === 'weak') {
+        const weakCards = deck
+          .filter(c => isCardWeak(c))
+          .sort((a, b) => (b.lapses || 0) - (a.lapses || 0));
+        sessionQueue = weakCards.map(c => ({ word: c.word, retested: false, isNew: isCardNew(c) }));
+      } else if (reviewMode === 'custom') {
+        const validCards = customReviewWords
+          .map(w => deck.find(c => c.word.toLowerCase() === w.toLowerCase()))
+          .filter(Boolean);
+        sessionQueue = validCards.map(c => ({ word: c.word, retested: false, isNew: isCardNew(c) }));
       } else {
-        const limitNum = parseInt(settings.dailyNewLimit, 10) || 25;
-        const remainingQuota = Math.max(0, limitNum - settings.todayNewStudiedWords.length);
-        newCardsToTake = allNewCards.slice(0, remainingQuota);
-      }
+        const dueCards = deck
+          .filter(c => isCardDue(c, now))
+          .sort((a, b) => a.nextReview - b.nextReview);
 
-      sessionQueue = [
-        ...dueCards.map(c => ({ word: c.word, retested: false, isNew: false })),
-        ...newCardsToTake.map(c => ({ word: c.word, retested: false, isNew: true }))
-      ];
+        const allNewCards = deck.filter(c => isCardNew(c));
+        let newCardsToTake = [];
+
+        if (settings.dailyNewLimit === 'all') {
+          newCardsToTake = allNewCards;
+        } else if (extraBatchSize > 0) {
+          newCardsToTake = allNewCards.slice(0, extraBatchSize);
+        } else {
+          const limitNum = parseInt(settings.dailyNewLimit, 10) || 25;
+          const remainingQuota = Math.max(0, limitNum - settings.todayNewStudiedWords.length);
+          newCardsToTake = allNewCards.slice(0, remainingQuota);
+        }
+
+        sessionQueue = [
+          ...dueCards.map(c => ({ word: c.word, retested: false, isNew: false })),
+          ...newCardsToTake.map(c => ({ word: c.word, retested: false, isNew: true }))
+        ];
+      }
 
       sessionTotalCount = sessionQueue.length;
       sessionCompletedCount = 0;
@@ -1224,6 +1403,24 @@
       return null;
     }
 
+    function updateCardHeartButtonUI(isStarred) {
+      const btn = document.getElementById('btn-card-heart');
+      const icon = document.getElementById('card-heart-icon');
+      if (isStarred) {
+        icon.textContent = '❤️';
+        btn.className = 'btn-tap min-w-[40px] min-h-[40px] rounded-xl bg-pink-50 dark:bg-pink-950/70 border border-pink-300 dark:border-pink-700 flex items-center justify-center transition-colors';
+      } else {
+        icon.textContent = '🤍';
+        btn.className = 'btn-tap min-w-[40px] min-h-[40px] rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-pink-50 dark:hover:bg-pink-950/60 border border-slate-200/70 dark:border-slate-700 flex items-center justify-center transition-colors';
+      }
+    }
+
+    function toggleCurrentCardStar() {
+      const active = getActiveQueueEntry();
+      if (!active) return;
+      toggleWordStarByName(active.card.word, false);
+    }
+
     function renderCurrentCard() {
       const active = getActiveQueueEntry();
       const wrapper = document.getElementById('flashcard-wrapper');
@@ -1235,18 +1432,59 @@
         wrapper.classList.add('hidden');
         empty.classList.remove('hidden');
 
-        const remainingNewCount = deck.filter(c => isCardNew(c)).length;
         const extraBtn = document.getElementById('btn-learn-more-batch');
+        const repeatBtn = document.getElementById('btn-repeat-special-mode');
+        const titleEl = document.getElementById('empty-state-title');
         const descEl = document.getElementById('empty-state-desc');
+        const iconEl = document.getElementById('empty-state-icon');
 
-        if (remainingNewCount > 0) {
-          const takeCount = Math.min(10, remainingNewCount);
-          extraBtn.classList.remove('hidden');
-          extraBtn.textContent = `+ 再學 ${takeCount} 個新字（剩餘 ${remainingNewCount} 個未背新字）`;
-          descEl.textContent = '太棒了！本輪到期複習與今日新字配額都已完成，不會再重複循環。';
+        extraBtn.classList.add('hidden');
+        repeatBtn.classList.add('hidden');
+
+        if (reviewMode === 'starred') {
+          const totalStarred = deck.filter(c => c.starred).length;
+          iconEl.textContent = '❤️';
+          if (totalStarred === 0) {
+            titleEl.textContent = '目前還沒有愛心收藏的單字';
+            descEl.textContent = '背單字或小測驗時，點一下右上角的「🤍」愛心，就能把重要或容易忘記的單字集中到這裡回顧！';
+          } else {
+            titleEl.textContent = '愛心收藏回顧完成！';
+            descEl.textContent = `你已經把全部 ${totalStarred} 個愛心收藏單字複習完一輪囉。`;
+            repeatBtn.classList.remove('hidden');
+            repeatBtn.textContent = `🔁 再回顧一輪愛心收藏 (${totalStarred} 字)`;
+          }
+        } else if (reviewMode === 'weak') {
+          const totalWeak = deck.filter(c => isCardWeak(c)).length;
+          iconEl.textContent = '💪';
+          if (totalWeak === 0) {
+            titleEl.textContent = '太強了！目前沒有不會／易錯字';
+            descEl.textContent = '只要有按過「不記得」或小測驗答錯的單字，都會自動出現在這個特訓清單裡。';
+          } else {
+            titleEl.textContent = '不會／易錯字特訓完成！';
+            descEl.textContent = `本輪 ${sessionTotalCount} 個不會／易錯字已全部補強完畢。`;
+            repeatBtn.classList.remove('hidden');
+            repeatBtn.textContent = `🔁 再特訓一輪不會／易錯字 (${totalWeak} 字)`;
+          }
+        } else if (reviewMode === 'custom') {
+          iconEl.textContent = '🎯';
+          titleEl.textContent = '自訂篩選清單回顧完成！';
+          descEl.textContent = '本輪篩選單字已全部複習完畢，並已更新遺忘曲線排程。';
+          if (customReviewWords.length > 0) {
+            repeatBtn.classList.remove('hidden');
+            repeatBtn.textContent = `🔁 再回顧一次此清單 (${customReviewWords.length} 字)`;
+          }
         } else {
-          extraBtn.classList.add('hidden');
-          descEl.textContent = `單字庫中所有 ${deck.length} 個單字都已進入記憶排程囉！明天再回來複習到期單字即可。`;
+          iconEl.textContent = '🏆';
+          titleEl.textContent = '今日任務完成！';
+          const remainingNewCount = deck.filter(c => isCardNew(c)).length;
+          if (remainingNewCount > 0) {
+            const takeCount = Math.min(10, remainingNewCount);
+            extraBtn.classList.remove('hidden');
+            extraBtn.textContent = `+ 再學 ${takeCount} 個新字（剩餘 ${remainingNewCount} 個未背新字）`;
+            descEl.textContent = '太棒了！本輪到期複習與今日新字配額都已完成，不會再重複循環。';
+          } else {
+            descEl.textContent = `單字庫中所有 ${deck.length} 個單字都已進入記憶排程囉！明天再回來複習到期單字即可。`;
+          }
         }
         return;
       }
@@ -1266,12 +1504,22 @@
       badgeEl.textContent = badge.text;
       badgeEl.className = `text-xs font-bold px-2.5 py-1 rounded-lg ${badge.cls}`;
 
+      const weakEl = document.getElementById('card-weak-badge');
+      if (isCardWeak(card)) {
+        weakEl.classList.remove('hidden');
+        weakEl.textContent = card.lapses > 0 ? `❌ 易錯 ${card.lapses}次` : '❌ 不熟';
+      } else {
+        weakEl.classList.add('hidden');
+      }
+
       const retestEl = document.getElementById('card-retest-badge');
       if (entry.retested) {
         retestEl.classList.remove('hidden');
       } else {
         retestEl.classList.add('hidden');
       }
+
+      updateCardHeartButtonUI(card.starred);
 
       document.getElementById('card-pos').textContent = card.pos || 'word';
       document.getElementById('card-phonetic').textContent = card.phonetic || '';
@@ -1394,30 +1642,67 @@
     }
 
     // =========================================================================
-    // 8. 隨堂小測驗 (Mini-Quiz)
+    // 8. 隨堂小測驗 (Mini-Quiz：支援愛心收藏題庫與不會/易錯題庫)
     // =========================================================================
+    function getQuizPoolCards() {
+      if (quizConfig.pool === 'custom' && Array.isArray(customQuizWords)) {
+        return customQuizWords
+          .map(w => deck.find(c => c.word.toLowerCase() === w.toLowerCase()))
+          .filter(Boolean);
+      }
+      if (quizConfig.pool === 'starred') return deck.filter(c => c.starred);
+      if (quizConfig.pool === 'weak') return deck.filter(c => isCardWeak(c));
+      if (quizConfig.pool === 'studied') return deck.filter(c => c.studiedBefore);
+      return deck;
+    }
+
+    function updateQuizPoolHint() {
+      const hintEl = document.getElementById('quiz-pool-hint');
+      if (!hintEl) return;
+      const poolCards = getQuizPoolCards();
+      const labelMap = {
+        all: '全部單字',
+        starred: '❤️ 愛心收藏',
+        weak: '❌ 不會／易錯字',
+        studied: '📖 已背過單字',
+        custom: '🎯 單字總覽目前篩選清單'
+      };
+      hintEl.textContent = `目前所選題庫「${labelMap[quizConfig.pool] || '全部單字'}」共有 ${poolCards.length} 個單字`;
+    }
+
     function selectQuizOpt(group, val) {
+      if (group === 'pool') customQuizWords = null;
       quizConfig[group] = val;
       document.querySelectorAll(`.quiz-opt-${group}`).forEach(btn => {
-        btn.className = `quiz-opt-${group} min-h-[46px] px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-xs`;
+        btn.className = `quiz-opt-${group} min-h-[44px] px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-xs`;
       });
       const active = document.getElementById(`opt-${group}-${val}`);
       if (active) {
-        active.className = `quiz-opt-${group} min-h-[46px] px-2 rounded-xl border-2 border-brand-600 bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300 font-bold text-xs`;
+        active.className = `quiz-opt-${group} min-h-[44px] px-2 rounded-xl border-2 border-brand-600 bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300 font-bold text-xs`;
       }
+      updateQuizPoolHint();
     }
 
     function startQuiz() {
       if (deck.length < 4) {
-        showToast('單字庫至少需要 4 個單字才能進行四選一測驗！', 'error');
+        showToast('單字庫至少需要 4 個單字才能產生四選一選項！', 'error');
         return;
       }
 
-      const weakOrStudied = deck.filter(c => c.studiedBefore && c.interval < 7).sort(() => Math.random() - 0.5);
-      const others = deck.filter(c => !c.studiedBefore || c.interval >= 7).sort(() => Math.random() - 0.5);
-      const orderedPool = [...weakOrStudied, ...others];
+      const poolCards = getQuizPoolCards();
+      if (poolCards.length === 0) {
+        showToast('目前所選題庫內還沒有單字喔！請切換其他範圍', 'error');
+        return;
+      }
 
-      const limit = Math.min(quizConfig.count, orderedPool.length);
+      const weakFirst = poolCards.filter(c => isCardWeak(c)).sort(() => Math.random() - 0.5);
+      const others = poolCards.filter(c => !isCardWeak(c)).sort(() => Math.random() - 0.5);
+      const orderedPool = [...weakFirst, ...others];
+
+      const limit = quizConfig.count === 'all'
+        ? orderedPool.length
+        : Math.min(quizConfig.count, orderedPool.length);
+
       const selected = orderedPool.slice(0, limit).sort(() => Math.random() - 0.5);
 
       quizQuestions = selected.map(target => {
@@ -1509,12 +1794,13 @@
         }
       });
 
+      const cardInDeck = deck.find(c => c.word.toLowerCase() === q.target.word.toLowerCase());
+
       if (isCorrect) {
         quizScore += 1;
         document.getElementById('quiz-score-text').textContent = `答對：${quizScore}`;
       } else {
         quizWrongWords.push(q.target);
-        const cardInDeck = deck.find(c => c.word.toLowerCase() === q.target.word.toLowerCase());
         if (cardInDeck) {
           applySRSRating(cardInDeck, 0, true);
         }
@@ -1523,6 +1809,7 @@
       document.getElementById('quiz-fb-word').textContent = `${q.target.word} (${q.target.pos}) ${q.target.meaning}`;
       document.getElementById('quiz-fb-ex').textContent = q.target.example || '';
       document.getElementById('quiz-fb-ex-zh').textContent = q.target.exampleZh || '';
+      document.getElementById('quiz-fb-heart').textContent = cardInDeck && cardInDeck.starred ? '❤️' : '🤍';
       document.getElementById('quiz-feedback-box').classList.remove('hidden');
 
       const nextBtn = document.getElementById('btn-quiz-next');
@@ -1530,13 +1817,11 @@
       nextBtn.classList.remove('hidden');
     }
 
-    function nextQuizQuestion() {
-      currentQuizIdx += 1;
-      if (currentQuizIdx < quizQuestions.length) {
-        renderQuizQuestion();
-      } else {
-        showQuizResult();
-      }
+    function toggleQuizCurrentWordStar() {
+      const q = quizQuestions[currentQuizIdx];
+      if (!q) return;
+      const nowStarred = toggleWordStarByName(q.target.word, false);
+      document.getElementById('quiz-fb-heart').textContent = nowStarred ? '❤️' : '🤍';
     }
 
     function showQuizResult() {
@@ -1557,14 +1842,21 @@
       } else {
         wrongSection.classList.remove('hidden');
         quizWrongWords.forEach(w => {
+          const liveCard = deck.find(c => c.word.toLowerCase() === w.word.toLowerCase());
+          const isStarred = liveCard ? liveCard.starred : false;
           const li = document.createElement('li');
-          li.className = 'flex items-center justify-between bg-white dark:bg-slate-900 px-3 py-2.5 rounded-xl border border-rose-100 dark:border-rose-900/50';
+          li.className = 'flex items-center justify-between gap-2 bg-white dark:bg-slate-900 px-3 py-2.5 rounded-xl border border-rose-100 dark:border-rose-900/50';
           li.innerHTML = `
-            <div>
+            <div class="min-w-0 flex-1">
               <span class="font-bold text-slate-900 dark:text-white">${w.word}</span>
               <span class="text-xs text-slate-500 dark:text-slate-400 ml-1.5">${w.meaning}</span>
             </div>
-            <button type="button" onclick="window.speakText('${w.word.replace(/'/g, "\\'")}')" class="min-w-[36px] min-h-[36px] text-brand-600 dark:text-brand-400 font-bold">🔊</button>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="window.toggleQuizWrongStar(this, '${w.word.replace(/'/g, "\\'")}')" class="btn-tap min-w-[36px] min-h-[36px] rounded-xl bg-slate-50 dark:bg-slate-800 flex items-center justify-center text-sm" title="加入愛心收藏">
+                ${isStarred ? '❤️' : '🤍'}
+              </button>
+              <button type="button" onclick="window.speakText('${w.word.replace(/'/g, "\\'")}')" class="btn-tap min-w-[36px] min-h-[36px] text-brand-600 dark:text-brand-400 font-bold">🔊</button>
+            </div>
           `;
           wrongList.appendChild(li);
         });
@@ -1575,14 +1867,216 @@
       }
     }
 
+    function toggleQuizWrongStar(btnEl, wordName) {
+      const nowStarred = toggleWordStarByName(wordName, false);
+      btnEl.textContent = nowStarred ? '❤️' : '🤍';
+    }
+
     function resetQuizUI() {
       document.getElementById('quiz-setup').classList.remove('hidden');
       document.getElementById('quiz-active').classList.add('hidden');
       document.getElementById('quiz-result').classList.add('hidden');
+      updateQuizPoolHint();
     }
 
     // =========================================================================
-    // 9. 單字庫管理、JSON 匯入匯出、下載 GitHub 部署檔
+    // 9. 單字總覽篩選（❤️ 愛心收藏、❌ 不會/易錯字）與一鍵回顧
+    // =========================================================================
+    function setOverviewFilter(filterCode) {
+      overviewFilter = filterCode;
+      renderWordList();
+    }
+
+    function jumpToOverviewFilter(filterCode) {
+      overviewFilter = filterCode;
+      switchTab('manage');
+    }
+
+    function getFilteredOverviewCards() {
+      const searchInput = document.getElementById('search-word-input');
+      const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+
+      return deck.filter(card => {
+        const matchText = !q ||
+          card.word.toLowerCase().includes(q) ||
+          card.meaning.toLowerCase().includes(q) ||
+          (card.note && card.note.toLowerCase().includes(q));
+        if (!matchText) return false;
+
+        if (overviewFilter === 'starred') return Boolean(card.starred);
+        if (overviewFilter === 'weak') return isCardWeak(card);
+        if (overviewFilter === 'new') return isCardNew(card);
+        if (overviewFilter === 'learning') return Boolean(card.studiedBefore) && card.interval > 1 && card.interval < 7;
+        if (overviewFilter === 'mastered') return Boolean(card.studiedBefore) && card.interval >= 7;
+        return true;
+      });
+    }
+
+    function renderOverviewFilterPills() {
+      const container = document.getElementById('overview-filter-pills');
+      if (!container) return;
+
+      const counts = {
+        all: deck.length,
+        starred: deck.filter(c => c.starred).length,
+        weak: deck.filter(c => isCardWeak(c)).length,
+        new: deck.filter(c => isCardNew(c)).length,
+        learning: deck.filter(c => Boolean(c.studiedBefore) && c.interval > 1 && c.interval < 7).length,
+        mastered: deck.filter(c => Boolean(c.studiedBefore) && c.interval >= 7).length
+      };
+
+      const pills = [
+        { code: 'all', label: `全部 (${counts.all})` },
+        { code: 'starred', label: `❤️ 愛心收藏 (${counts.starred})` },
+        { code: 'weak', label: `❌ 不會/易錯 (${counts.weak})` },
+        { code: 'new', label: `🆕 未背 (${counts.new})` },
+        { code: 'learning', label: `📖 複習中 (${counts.learning})` },
+        { code: 'mastered', label: `✅ 已熟記 (${counts.mastered})` }
+      ];
+
+      container.innerHTML = pills.map(p => {
+        const isActive = overviewFilter === p.code;
+        const cls = isActive
+          ? 'btn-tap shrink-0 min-h-[34px] px-3 py-1 rounded-full bg-brand-600 text-white font-bold text-xs shadow-2xs'
+          : 'btn-tap shrink-0 min-h-[34px] px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-xs hover:bg-slate-200 dark:hover:bg-slate-700';
+        return `<button type="button" onclick="window.setOverviewFilter('${p.code}')" class="${cls}">${p.label}</button>`;
+      }).join('');
+    }
+
+    function reviewFilteredWords() {
+      const filtered = getFilteredOverviewCards();
+      if (filtered.length === 0) {
+        showToast('目前篩選清單內沒有單字喔！', 'error');
+        return;
+      }
+
+      if (overviewFilter === 'starred') {
+        switchTab('review');
+        switchReviewMode('starred');
+        return;
+      }
+      if (overviewFilter === 'weak') {
+        switchTab('review');
+        switchReviewMode('weak');
+        return;
+      }
+
+      const labelMap = {
+        all: `全部單字回顧（${filtered.length} 字）`,
+        new: `未背新字預覽（${filtered.length} 字）`,
+        learning: `複習中單字回顧（${filtered.length} 字）`,
+        mastered: `已熟記單字總複習（${filtered.length} 字）`
+      };
+      switchTab('review');
+      switchReviewMode('custom', filtered.map(c => c.word), labelMap[overviewFilter] || `自訂清單（${filtered.length} 字）`);
+    }
+
+    function quizFilteredWords() {
+      const filtered = getFilteredOverviewCards();
+      if (filtered.length === 0) {
+        showToast('目前篩選清單內沒有單字喔！', 'error');
+        return;
+      }
+
+      if (overviewFilter === 'starred') {
+        switchTab('quiz');
+        resetQuizUI();
+        selectQuizOpt('pool', 'starred');
+        selectQuizOpt('count', 'all');
+        startQuiz();
+        return;
+      }
+      if (overviewFilter === 'weak') {
+        switchTab('quiz');
+        resetQuizUI();
+        selectQuizOpt('pool', 'weak');
+        selectQuizOpt('count', 'all');
+        startQuiz();
+        return;
+      }
+
+      switchTab('quiz');
+      resetQuizUI();
+      quizConfig.pool = 'custom';
+      quizConfig.count = 'all';
+      customQuizWords = filtered.map(c => c.word);
+      startQuiz();
+    }
+
+    function renderWordList() {
+      renderOverviewFilterPills();
+      const container = document.getElementById('word-list-container');
+      const filtered = getFilteredOverviewCards();
+      const now = Date.now();
+
+      document.getElementById('list-count-badge').textContent = `顯示 ${filtered.length} / ${deck.length} 字`;
+      container.innerHTML = '';
+
+      if (filtered.length === 0) {
+        const emptyHint = overviewFilter === 'starred'
+          ? '尚未收藏任何單字，點擊單字右側的「🤍」即可加入愛心收藏！'
+          : (overviewFilter === 'weak'
+              ? '目前沒有不會或答錯的單字，繼續保持！'
+              : '找不到符合條件的單字');
+        container.innerHTML = `<div class="py-10 text-center text-xs text-slate-400 px-4">${emptyHint}</div>`;
+        return;
+      }
+
+      filtered.forEach(card => {
+        const badge = getMasteryBadge(card);
+        const weak = isCardWeak(card);
+        let scheduleText = '尚未學習';
+        let scheduleCls = 'text-slate-400';
+
+        if (!isCardNew(card)) {
+          if (isCardDue(card, now)) {
+            scheduleText = '今日已到期';
+            scheduleCls = 'text-amber-600 dark:text-amber-400 font-semibold';
+          } else {
+            const daysLeft = Math.max(1, Math.ceil((card.nextReview - now) / DAY_MS));
+            scheduleText = `${daysLeft} 天後複習`;
+          }
+        }
+
+        const weakTagHtml = weak
+          ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-300">❌ ${card.lapses > 0 ? `易錯${card.lapses}次` : '不熟'}</span>`
+          : '';
+
+        const row = document.createElement('div');
+        row.className = 'py-3 flex items-center justify-between gap-2';
+        row.innerHTML = `
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-bold text-sm text-slate-900 dark:text-white">${card.word}</span>
+              <span class="text-[11px] text-slate-400">${card.pos}</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${badge.cls}">${badge.text}</span>
+              ${weakTagHtml}
+            </div>
+            <div class="text-xs text-slate-600 dark:text-slate-300 truncate mt-0.5">${card.meaning}</div>
+            <div class="text-[10px] ${scheduleCls} mt-0.5">
+              排程：${scheduleText}
+            </div>
+          </div>
+          <div class="flex items-center gap-0.5 shrink-0">
+            <button type="button" onclick="window.toggleOverviewRowStar('${card.word.replace(/'/g, "\\'")}')" class="btn-tap min-w-[38px] min-h-[38px] rounded-xl hover:bg-pink-50 dark:hover:bg-pink-950/40 flex items-center justify-center text-base" title="加入／取消愛心收藏">
+              ${card.starred ? '❤️' : '🤍'}
+            </button>
+            <button type="button" onclick="window.speakText('${card.word.replace(/'/g, "\\'")}')" class="btn-tap min-w-[36px] min-h-[38px] rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center" title="發音">🔊</button>
+            <button type="button" onclick="window.editWordByName('${card.word.replace(/'/g, "\\'")}')" class="btn-tap min-w-[36px] min-h-[38px] rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-xs font-bold" title="編輯">✏️</button>
+            <button type="button" onclick="window.deleteWordByName('${card.word.replace(/'/g, "\\'")}')" class="btn-tap min-w-[36px] min-h-[38px] rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center justify-center" title="刪除">🗑️</button>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function toggleOverviewRowStar(wordName) {
+      toggleWordStarByName(wordName, false);
+      renderWordList();
+    }
+
+    // =========================================================================
+    // 10. JSON 匯入匯出、下載 GitHub 部署檔與表單管理
     // =========================================================================
     function importNewWords() {
       const inputEl = document.getElementById('import-json-input');
@@ -1684,70 +2178,6 @@
       }
     }
 
-    function renderWordList() {
-      const container = document.getElementById('word-list-container');
-      const q = (document.getElementById('search-word-input').value || '').trim().toLowerCase();
-      const filter = document.getElementById('filter-status-select').value;
-      const now = Date.now();
-
-      const filtered = deck.filter(card => {
-        const matchText = !q || card.word.toLowerCase().includes(q) || card.meaning.toLowerCase().includes(q);
-        if (!matchText) return false;
-        const badge = getMasteryBadge(card);
-        if (filter === 'due') return isCardDue(card, now);
-        if (filter === 'new') return badge.code === 'new';
-        if (filter === 'learning') return badge.code === 'learning';
-        if (filter === 'mastered') return badge.code === 'mastered';
-        return true;
-      });
-
-      document.getElementById('list-count-badge').textContent = `顯示 ${filtered.length} / ${deck.length} 字`;
-      container.innerHTML = '';
-
-      if (filtered.length === 0) {
-        container.innerHTML = `<div class="py-8 text-center text-xs text-slate-400">找不到符合條件的單字</div>`;
-        return;
-      }
-
-      filtered.forEach(card => {
-        const badge = getMasteryBadge(card);
-        let scheduleText = '尚未學習';
-        let scheduleCls = 'text-slate-400';
-
-        if (!isCardNew(card)) {
-          if (isCardDue(card, now)) {
-            scheduleText = '今日已到期';
-            scheduleCls = 'text-amber-600 dark:text-amber-400 font-semibold';
-          } else {
-            const daysLeft = Math.max(1, Math.ceil((card.nextReview - now) / DAY_MS));
-            scheduleText = `${daysLeft} 天後複習`;
-          }
-        }
-
-        const row = document.createElement('div');
-        row.className = 'py-3 flex items-center justify-between gap-2';
-        row.innerHTML = `
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="font-bold text-sm text-slate-900 dark:text-white">${card.word}</span>
-              <span class="text-[11px] text-slate-400">${card.pos}</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${badge.cls}">${badge.text}</span>
-            </div>
-            <div class="text-xs text-slate-600 dark:text-slate-300 truncate mt-0.5">${card.meaning}</div>
-            <div class="text-[10px] ${scheduleCls} mt-0.5">
-              排程：${scheduleText}
-            </div>
-          </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button type="button" onclick="window.speakText('${card.word.replace(/'/g, "\\'")}')" class="min-w-[38px] min-h-[38px] rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center" title="發音">🔊</button>
-            <button type="button" onclick="window.editWordByName('${card.word.replace(/'/g, "\\'")}')" class="min-w-[38px] min-h-[38px] rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-xs font-bold" title="編輯">✏️</button>
-            <button type="button" onclick="window.deleteWordByName('${card.word.replace(/'/g, "\\'")}')" class="min-w-[38px] min-h-[38px] rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center justify-center" title="刪除">🗑️</button>
-          </div>
-        `;
-        container.appendChild(row);
-      });
-    }
-
     function openWordFormModal(existingCard = null) {
       document.getElementById('word-form-title').textContent = existingCard ? `編輯單字：${existingCard.word}` : '手動新增單字';
       document.getElementById('form-editing-original-word').value = existingCard ? existingCard.word : '';
@@ -1820,7 +2250,7 @@
     }
 
     // =========================================================================
-    // 10. 主題、分頁切換、剪貼簿與啟動入口
+    // 11. 主題、分頁切換、剪貼簿與啟動入口
     // =========================================================================
     function initTheme() {
       const saved = localStorage.getItem(THEME_KEY);
@@ -1849,7 +2279,10 @@
       activeBtn.classList.add('text-brand-600', 'dark:text-brand-400', 'font-bold');
 
       if (tabName === 'review') {
+        updateReviewModePillsUI();
         renderCurrentCard();
+      } else if (tabName === 'quiz') {
+        updateQuizPoolHint();
       } else if (tabName === 'manage') {
         renderWordList();
         updateSyncPillUI();
@@ -1905,6 +2338,9 @@
       closeModal,
       revealCard,
       rateCard,
+      switchReviewMode,
+      repeatCurrentSpecialMode,
+      toggleCurrentCardStar,
       onChangeDailyLimit,
       startExtraNewBatch,
       deleteCurrentCard,
@@ -1917,6 +2353,13 @@
       startQuiz,
       nextQuizQuestion,
       resetQuizUI,
+      toggleQuizCurrentWordStar,
+      toggleQuizWrongStar,
+      setOverviewFilter,
+      jumpToOverviewFilter,
+      reviewFilteredWords,
+      quizFilteredWords,
+      toggleOverviewRowStar,
       triggerManualSync,
       saveGasUrlAndSync,
       pushAllToCloudNow,
@@ -1930,11 +2373,13 @@
       deleteWordByName
     });
 
-    // 啟動：0ms 立即載入本機快取並渲染畫面，同時在背景自動連線並初始化試算表
+    // 啟動：0ms 立即載入本機快取並渲染畫面，同時在背景自動連線同步
     initTheme();
     loadInitialState();
+    updateReviewModePillsUI();
     buildSessionQueue(0);
     renderCurrentCard();
+    updateQuizPoolHint();
 
     if (gasUrl) {
       setTimeout(async () => {
